@@ -101,8 +101,8 @@ HEROES = [
 # 47 grid stories, numbers 4..50, in column order (12, 12, 12, 11).
 # scene: None or a pictogram key. Exactly 10 scenes.
 STORIES = [
-    (4, "BOGOR FLOOD: 9 DEAD, 17 TRAPPED", "Flash floods bury homes; rescuers dig through mud", "flood"),
-    (5, "HAMAS SECURITY CHIEF KILLED", "Col. Mohammad Abuelouf, 47, wife and 2 children die in Shati", "blast"),
+    (4, "BOGOR FLOOD: 9 DEAD, 17 TRAPPED", "Flash floods bury homes in Bogor", "flood"),
+    (5, "HAMAS SECURITY CHIEF KILLED", "COL. MOHAMMAD ABUELOUF, 47 \u2014 WIFE + 2 CHILDREN DIE IN SHATI", "blast"),
     (6, "KYIV POWER GRID HIT AGAIN", "Overnight strikes cut power to districts across the capital", "pylon"),
     (7, "AID TRUCKS ENTER GAZA", "120 trucks cross as the ceasefire holds into a second week", None),
     (8, "BRENT HOLDS ABOVE $63", "Traders weigh tight supply against weak global demand", None),
@@ -284,14 +284,34 @@ def draw_text_card(d, box, num, head, sub):
 
 
 def draw_scene_card(d, box, num, head, sub, kind):
+    # Scene strip on top, then headline (10pt, wraps at word boundaries, never
+    # truncated mid-word), then the deck (8pt, up to 2 wrapped lines) with the
+    # C/R/CL tag on the deck's last line. Card height is 64: 25px scene +
+    # 1-line headline + up to 2 deck lines.
     x0, y0, x1, y1 = box
     rrect(d, box, 4, fill=CARD_BG, outline=CARD_LINE, width=1)
-    draw_scene(d, [x0 + 3, y0 + 3, x1 - 3, y0 + 35], kind)
+    draw_scene(d, [x0 + 3, y0 + 3, x1 - 3, y0 + 28], kind)
     badge(d, x0 + 6, y0 + 6, num, dia=14, fnt=F_BOLD(8))
-    hf = F_BOLD(11)
-    d.text((x0 + 6, y0 + 38), trunc(d, head, hf, (x1 - x0) - 12), font=hf, fill=INK)
+    hf = F_BOLD(10)
+    hlines = wrap(d, head, hf, (x1 - x0) - 12)
+    yy = y0 + 30
+    for ln in hlines[:2]:
+        d.text((x0 + 6, yy), ln, font=hf, fill=INK)
+        yy += 11
+    sf = F_REG(8)
     tf = F_REG(7)
-    d.text((x1 - 4 - d.textlength(TAG, font=tf), y0 + 38 + 12), TAG, font=tf, fill=(150, 145, 130))
+    tag_w = d.textlength(TAG, font=tf)
+    sub_w = (x1 - x0) - 12 - tag_w - 6
+    dlines = wrap(d, sub, sf, (x1 - x0) - 12)
+    if len(dlines) == 1 and d.textlength(dlines[0], font=sf) <= sub_w:
+        d.text((x0 + 6, yy), dlines[0], font=sf, fill=MUTED)
+        d.text((x1 - 4 - tag_w, yy + 1), TAG, font=tf, fill=(150, 145, 130))
+    else:
+        d.text((x0 + 6, yy), dlines[0], font=sf, fill=MUTED)
+        yy += 10
+        second = dlines[1] if len(dlines) > 1 else ""
+        d.text((x0 + 6, yy), trunc(d, second, sf, sub_w), font=sf, fill=MUTED)
+        d.text((x1 - 4 - tag_w, yy + 1), TAG, font=tf, fill=(150, 145, 130))
 
 
 def draw_map(d, box):
@@ -347,7 +367,7 @@ def main():
         x0 = MARGIN + ci * (cw + 10)
         y = grid_top
         for (num, head, sub, scene) in col:
-            hgt = 56 if scene else 36
+            hgt = 64 if scene else 36
             box = [x0, y, x0 + cw, y + hgt]
             if scene:
                 draw_scene_card(d, box, num, head, sub, scene)
